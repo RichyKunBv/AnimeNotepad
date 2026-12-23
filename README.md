@@ -1,6 +1,6 @@
 # AnimeNotepad - Notepad con Temática de Anime
 
-[![Versión](https://img.shields.io/badge/Versión-2.4.1-blue.svg)](https://github.com/RichyKunBv/AnimeNotepad/releases)
+[![Versión](https://img.shields.io/badge/Versión-2.5.0-blue.svg)](https://github.com/RichyKunBv/AnimeNotepad/releases)
 [![Codename](https://img.shields.io/badge/Codename-Strelizia-ff69b4.svg)](https://github.com/RichyKunBv/AnimeNotepad/releases/latest)
 [![Estable](https://img.shields.io/badge/Estado-Estable-red.svg)](https://github.com/RichyKunBv/AnimeNotepad/releases/latest)
 
@@ -8,7 +8,7 @@
 [![GUI](https://img.shields.io/badge/GUI-Avalonia%20UI-purple.svg)](https://avaloniaui.net)
 
 ---
-![Versión](https://img.shields.io/badge/Versión%20Beta-v2.4.1-red.svg)
+![Versión](https://img.shields.io/badge/Versión%20Beta-v2.5.0-red.svg)
 ![Status](https://img.shields.io/badge/Estado-Unstable-red.svg)
 ![Instalación](https://img.shields.io/badge/Instalación-Clonar%20y%20compilar-black.svg)
 ---
@@ -41,7 +41,7 @@ Una sencilla pero divertida aplicación de bloc de notas multiplataforma, con un
 * **Archivos cifrados `.uwu`:** Crea, abre, edita y guarda notas protegidas con contraseña mediante cifrado autenticado AES-GCM y derivación de clave PBKDF2.
 * **Integración con el sistema:** Los archivos `.uwu` se pueden abrir con doble clic desde el Explorador de Windows, Finder o el gestor de archivos de Linux cuando la aplicación está instalada con su paquete correspondiente.
 * **Prevención de pérdida de datos:** Detección de cambios sin guardar (`*`), confirmación inteligente antes de cerrar o abrir un nuevo documento.
-* **Barra de estado en tiempo real:** Conteo dinámico de líneas, caracteres totales, posición exacta del cursor (Línea / Columna), estado de guardado y codificación UTF-8.
+* **Barra de estado en tiempo real:** Conteo dinámico de líneas, palabras, caracteres totales, posición exacta del cursor (Línea / Columna), estado de guardado y codificación UTF-8.
 * **Atajos de teclado nativos:** Soporte completo de combinaciones de teclas estándar (`Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+P`, etc.).
 * **Personalización de fuentes y colores con Vista Previa:**
     * Selector de tipografías del sistema con estilos (Negrita, Cursiva) y tamaño ajustable.
@@ -65,12 +65,13 @@ Los archivos `.uwu` son notas de AnimeNotepad protegidas con contraseña.
 
 La contraseña no se guarda en el archivo ni se envía a Internet. Si se pierde, el contenido no se puede recuperar. Cambiar la extensión del archivo no convierte un archivo de texto en un `.uwu` válido.
 
-## 📌 Novedades de la versión 2.4.0
+## 📌 Novedades de la versión 2.5.0
 
-* Registro de actividad con captura de errores, filtro, copia, limpieza y acceso a la carpeta local de registros.
-* Reportes de diagnóstico preparados para GitHub Issues y para `esmesolutions0@gmail.com`.
-* Preferencias del editor guardadas localmente: fuente, tamaño, negrita, cursiva y color.
-* Actualización del manual y del número de versión.
+* **Ventana de impresión renovada y multiplataforma:** Detección real de impresoras del sistema (macOS, Windows y Linux), vista previa en vivo, selección de copias, orientación (vertical/horizontal), tamaño de papel (Carta/A4), tamaño de texto, encabezado opcional y exportación integrada a **PDF multipágina** (`Guardar como PDF`).
+* **Abiertos recientemente:** Nuevo submenú funcional en **Archivo > Abiertos recientemente** con historial persistente de los últimos 10 archivos y opción para limpiar la lista.
+* **Apertura con doble clic:** Soporte nativo para abrir archivos directamente en la aplicación al hacer doble clic desde Finder / explorador de archivos.
+* **Barra de estado mejorada:** Se añadió el contador de **palabras** junto a líneas y caracteres.
+* **Micro-gestos de navegación:** Presionar `Flecha Arriba` en la primera línea lleva el cursor al inicio, y `Flecha Abajo` en la última línea lo lleva al final.
 
 > **Nota sobre el formato:** Los estilos se aplican a todo el texto del editor. Los archivos `.txt` siguen guardando texto sin formato enriquecido; esta versión no ofrece formato distinto por selección.
 

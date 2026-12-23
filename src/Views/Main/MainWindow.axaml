@@ -22,6 +22,7 @@
                         <Image Source="avares://AnimeNotepad/Assets/mnMain/open.PNG"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="Abiertos _recientemente" Name="RecentFilesMenu"/>
                 <MenuItem Header="_Guardar" Click="MenuSave_Click" HotKey="Ctrl+S" InputGesture="Ctrl+S">
                     <MenuItem.Icon>
                         <Image Source="avares://AnimeNotepad/Assets/mnMain/save.PNG"/>
@@ -173,7 +174,7 @@
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
                 <TextBlock Grid.Column="0" Name="StatusDocState" Text="Sin cambios" FontSize="12" VerticalAlignment="Center" Margin="0,0,15,0" />
                 <TextBlock Grid.Column="1" Name="StatusFileName" Text="Sin título" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,15,0" />
-                <TextBlock Grid.Column="3" Name="StatusLength" Text="Líneas: 1 | Caracteres: 0" FontSize="12" VerticalAlignment="Center" Margin="0,0,15,0" />
+                <TextBlock Grid.Column="3" Name="StatusLength" Text="Líneas: 1 | Palabras: 0 | Caracteres: 0" FontSize="12" VerticalAlignment="Center" Margin="0,0,15,0" />
                 <TextBlock Grid.Column="4" Name="StatusCursorPosition" Text="Lín 1, Col 1" FontSize="12" VerticalAlignment="Center" Margin="0,0,15,0" />
                 <TextBlock Grid.Column="5" Name="StatusEncoding" Text="UTF-8" FontSize="12" VerticalAlignment="Center" />
             </Grid>

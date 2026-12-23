@@ -2,79 +2,152 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
+        mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="540"
         x:Class="AnimeNotepad.Views.Print.PrintWindow"
         Title="Imprimir"
-        Width="500" Height="350"
+        Width="600" Height="540"
+        MinWidth="540" MinHeight="480"
         WindowStartupLocation="CenterOwner"
-        CanResize="False">
+        CanResize="True">
 
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto,Auto">
         <!-- Impresora -->
-        <Border Grid.Row="0" BorderBrush="LightGray" BorderThickness="1" Padding="10" Margin="0,0,0,10">
-            <StackPanel>
-                <TextBlock Text="Impresora" FontWeight="Bold" Margin="0,0,0,10"/>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Nombre:" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <ComboBox Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch" Margin="0,0,10,0">
-                        <ComboBoxItem>Impresora por defecto del sistema</ComboBoxItem>
-                    </ComboBox>
-                    <Button Grid.Column="2" Content="Propiedades..." Width="100" HorizontalContentAlignment="Center"/>
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,0,0,10">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Impresora" FontWeight="Bold" FontSize="14"/>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="Destino:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox Grid.Column="1"
+                              Name="PrinterComboBox"
+                              HorizontalAlignment="Stretch"
+                              Margin="0,0,8,0"
+                              SelectionChanged="PrinterComboBox_SelectionChanged"/>
+                    <Button Grid.Column="2"
+                            Content="Actualizar"
+                            Click="RefreshPrinters_Click"
+                            Width="95"
+                            HorizontalContentAlignment="Center"/>
                 </Grid>
-                
-                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                    <TextBlock Text="Estado:" Width="70"/>
-                    <TextBlock Text="Listo"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                    <TextBlock Text="Tipo:" Width="70"/>
-                    <TextBlock Text="Impresora Local"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                    <TextBlock Text="Ubicación:" Width="70"/>
-                    <TextBlock Text="Local"/>
-                </StackPanel>
+
+                <Grid ColumnDefinitions="85,*" RowDefinitions="Auto,Auto,Auto" Margin="0,2,0,0">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Estado:" Opacity="0.75"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Name="PrinterStatusText" Text="Buscando..."/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Detalles:" Opacity="0.75" Margin="0,3,0,0"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Name="PrinterDetailsText" Text="-" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Sistema:" Opacity="0.75" Margin="0,3,0,0"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Name="PrinterSystemText" Text="-" Margin="0,3,0,0"/>
+                </Grid>
             </StackPanel>
         </Border>
 
-        <!-- Intervalo de impresión y Copias -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,*">
-            
-            <Border Grid.Column="0" BorderBrush="LightGray" BorderThickness="1" Padding="10" Margin="0,0,5,0">
-                <StackPanel>
-                    <TextBlock Text="Intervalo de impresión" FontWeight="Bold" Margin="0,0,0,10"/>
-                    <RadioButton Content="Todo" IsChecked="True" Margin="0,0,0,5"/>
-                    <RadioButton Content="Selección" IsEnabled="False" Margin="0,0,0,5"/>
-                    <RadioButton Content="Páginas" IsEnabled="False"/>
+        <!-- Intervalo de impresión y Copias / Página -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" Margin="0,0,0,10">
+            <Border Grid.Column="0"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12"
+                    Margin="0,0,6,0">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Intervalo y formato" FontWeight="Bold" FontSize="14"/>
+                    <RadioButton Name="RangeAllRadio"
+                                 Content="Todo el documento"
+                                 IsChecked="True"
+                                 GroupName="PrintRange"
+                                 IsCheckedChanged="OptionChanged"/>
+                    <RadioButton Name="RangeSelectionRadio"
+                                 Content="Selección actual"
+                                 GroupName="PrintRange"
+                                 IsCheckedChanged="OptionChanged"/>
+                    <CheckBox Name="IncludeHeaderCheckBox"
+                              Content="Incluir título y número de página"
+                              IsChecked="True"
+                              Margin="0,4,0,0"
+                              IsCheckedChanged="OptionChanged"/>
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="1" BorderBrush="LightGray" BorderThickness="1" Padding="10" Margin="5,0,0,0">
-                <StackPanel>
-                    <TextBlock Text="Copias" FontWeight="Bold" Margin="0,0,0,10"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Número de copias:" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <NumericUpDown Minimum="1" Maximum="100" Value="1" Width="70" FormatString="0"/>
-                    </StackPanel>
+            <Border Grid.Column="1"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12"
+                    Margin="6,0,0,0">
+                <StackPanel Spacing="7">
+                    <TextBlock Text="Copias y página" FontWeight="Bold" FontSize="14"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Copias:" VerticalAlignment="Center"/>
+                        <NumericUpDown Grid.Column="1"
+                                       Name="CopiesUpDown"
+                                       Minimum="1"
+                                       Maximum="100"
+                                       Value="1"
+                                       Width="115"
+                                       FormatString="0"
+                                       ValueChanged="CopiesUpDown_ValueChanged"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Orientación:" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" Name="OrientationComboBox" SelectedIndex="0" Width="115" SelectionChanged="OptionComboChanged">
+                            <ComboBoxItem>Vertical</ComboBoxItem>
+                            <ComboBoxItem>Horizontal</ComboBoxItem>
+                        </ComboBox>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Papel:" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" Name="PaperComboBox" SelectedIndex="0" Width="115" SelectionChanged="OptionComboChanged">
+                            <ComboBoxItem>Carta</ComboBoxItem>
+                            <ComboBoxItem>A4</ComboBoxItem>
+                        </ComboBox>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="Tamaño texto:" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1" Name="FontSizeComboBox" SelectedIndex="1" Width="115" SelectionChanged="OptionComboChanged">
+                            <ComboBoxItem>Pequeño (9 pt)</ComboBoxItem>
+                            <ComboBoxItem>Normal (11 pt)</ComboBoxItem>
+                            <ComboBoxItem>Grande (13 pt)</ComboBoxItem>
+                        </ComboBox>
+                    </Grid>
                 </StackPanel>
             </Border>
         </Grid>
 
-        <!-- Botones Aceptar / Cancelar -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,15,0,0">
-            <Button Content="Aceptar" Click="Aceptar_Click" Width="90" HorizontalContentAlignment="Center"/>
-            <Button Content="Cancelar" Click="Cancelar_Click" Width="90" HorizontalContentAlignment="Center"/>
+        <!-- Vista previa -->
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12"
+                Margin="0,0,0,10">
+            <Grid RowDefinitions="Auto,*">
+                <TextBlock Grid.Row="0" Text="Vista previa del contenido" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
+                <TextBox Grid.Row="1"
+                         Name="PreviewTextBox"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         FontSize="12"/>
+            </Grid>
+        </Border>
+
+        <!-- Resumen -->
+        <TextBlock Grid.Row="3"
+                   Name="SummaryText"
+                   Text="Listo para imprimir."
+                   Opacity="0.85"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,10"/>
+
+        <!-- Botones Imprimir / Cancelar -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+            <Button Name="PrintButton" Content="Imprimir" Click="Aceptar_Click" Width="115" HorizontalContentAlignment="Center" IsDefault="True"/>
+            <Button Content="Cancelar" Click="Cancelar_Click" Width="100" HorizontalContentAlignment="Center" IsCancel="True"/>
         </StackPanel>
     </Grid>
 </Window>

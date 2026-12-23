@@ -8,6 +8,6 @@ namespace AnimeNotepad
 {
     public static class Verzion
     {
-        public static string Texto { get; set; } = "V2.4.1";
+        public static string Texto { get; set; } = "V2.5.0";
     }
 }

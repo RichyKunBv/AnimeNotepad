@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Media;
@@ -46,8 +47,11 @@ public partial class MainWindow : Window
             }
         };
 
+        EditorTextBox.AddHandler(InputElement.KeyDownEvent, EditorTextBox_KeyDown, RoutingStrategies.Tunnel);
+
         UpdateTitleAndStatus();
         UpdateCaretPosition();
+        RefreshRecentFilesMenu();
         _isInitializing = false;
 
         if (!string.IsNullOrEmpty(initialFilePath))
@@ -64,6 +68,8 @@ public partial class MainWindow : Window
         {
             _isModified = true;
         }
+        EditorTextBox.AddHandler(InputElement.KeyDownEvent, EditorTextBox_KeyDown, RoutingStrategies.Tunnel);
+
         UpdateTitleAndStatus();
     }
 
@@ -84,7 +90,10 @@ public partial class MainWindow : Window
         {
             string text = EditorTextBox.Text ?? string.Empty;
             int lines = text.Length == 0 ? 1 : text.Split('\n').Length;
-            statusLength.Text = $"Líneas: {lines} | Caracteres: {text.Length}";
+            int words = string.IsNullOrWhiteSpace(text)
+                ? 0
+                : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+            statusLength.Text = $"Líneas: {lines} | Palabras: {words} | Caracteres: {text.Length}";
         }
     }
 
@@ -109,6 +118,101 @@ public partial class MainWindow : Window
         }
         int col = (caret - lastNewline);
         statusCursor.Text = $"Lín {line}, Col {col}";
+    }
+
+    private void EditorTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None) return;
+
+        string text = EditorTextBox.Text ?? string.Empty;
+        int caret = Math.Clamp(EditorTextBox.CaretIndex, 0, text.Length);
+
+        if (e.Key == Key.Up)
+        {
+            bool isFirstLine = text.LastIndexOf('\n', Math.Max(0, caret - 1)) == -1 || caret == 0;
+            if (isFirstLine && caret > 0)
+            {
+                EditorTextBox.CaretIndex = 0;
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Key.Down)
+        {
+            bool isLastLine = caret >= text.Length || text.IndexOf('\n', caret) == -1;
+            if (isLastLine && caret < text.Length)
+            {
+                EditorTextBox.CaretIndex = text.Length;
+                e.Handled = true;
+            }
+        }
+    }
+
+    private void AddRecentFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        var settings = SettingsService.Load();
+        settings.RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        settings.RecentFiles.Insert(0, path);
+        if (settings.RecentFiles.Count > 10)
+        {
+            settings.RecentFiles.RemoveRange(10, settings.RecentFiles.Count - 10);
+        }
+        SettingsService.Save(settings);
+        RefreshRecentFilesMenu();
+    }
+
+    private void RefreshRecentFilesMenu()
+    {
+        var recentMenu = this.FindControl<MenuItem>("RecentFilesMenu");
+        if (recentMenu == null) return;
+
+        recentMenu.Items.Clear();
+        var settings = SettingsService.Load();
+
+        if (settings.RecentFiles.Count == 0)
+        {
+            recentMenu.Items.Add(new MenuItem { Header = "(Vacío)", IsEnabled = false });
+            return;
+        }
+
+        foreach (string path in settings.RecentFiles)
+        {
+            var item = new MenuItem
+            {
+                Header = Path.GetFileName(path)
+            };
+            ToolTip.SetTip(item, path);
+            string capturedPath = path;
+            item.Click += async (_, _) =>
+            {
+                if (!File.Exists(capturedPath))
+                {
+                    await ShowMessageAsync("Archivo no encontrado", $"El archivo ya no existe:\n{capturedPath}");
+                    var current = SettingsService.Load();
+                    current.RecentFiles.RemoveAll(p => string.Equals(p, capturedPath, StringComparison.OrdinalIgnoreCase));
+                    SettingsService.Save(current);
+                    RefreshRecentFilesMenu();
+                    return;
+                }
+                if (await ConfirmProceedWithUnsavedChangesAsync())
+                {
+                    await OpenPathAsync(capturedPath);
+                }
+            };
+            recentMenu.Items.Add(item);
+        }
+
+        recentMenu.Items.Add(new Separator());
+        var clearItem = new MenuItem { Header = "Limpiar lista" };
+        clearItem.Click += (_, _) =>
+        {
+            var current = SettingsService.Load();
+            current.RecentFiles.Clear();
+            SettingsService.Save(current);
+            RefreshRecentFilesMenu();
+        };
+        recentMenu.Items.Add(clearItem);
     }
 
     private enum ConfirmChoice
@@ -208,7 +312,9 @@ public partial class MainWindow : Window
                 await File.WriteAllTextAsync(_currentFilePath, EditorTextBox.Text ?? string.Empty, Encoding.UTF8);
             }
             _isModified = false;
-            UpdateTitleAndStatus();
+            EditorTextBox.AddHandler(InputElement.KeyDownEvent, EditorTextBox_KeyDown, RoutingStrategies.Tunnel);
+
+        UpdateTitleAndStatus();
             LogService.Info("Editor", "Documento guardado");
             return true;
         }
@@ -260,7 +366,9 @@ public partial class MainWindow : Window
 
                 _currentFilePath = path;
                 _isModified = false;
-                UpdateTitleAndStatus();
+                EditorTextBox.AddHandler(InputElement.KeyDownEvent, EditorTextBox_KeyDown, RoutingStrategies.Tunnel);
+
+        UpdateTitleAndStatus();
                 LogService.Info("Editor", "Documento guardado");
                 return true;
             }
@@ -271,6 +379,20 @@ public partial class MainWindow : Window
             }
         }
         return false;
+    }
+
+    private async Task<bool> ConfirmProceedWithUnsavedChangesAsync()
+    {
+        var choice = await PromptUnsavedChangesAsync();
+        if (choice == ConfirmChoice.Cancel) return false;
+        if (choice == ConfirmChoice.Save) return await SaveAsync();
+        return true;
+    }
+
+    public async Task OpenExternalFileAsync(string path)
+    {
+        if (!await ConfirmProceedWithUnsavedChangesAsync()) return;
+        await OpenPathAsync(path);
     }
 
     private async Task OpenPathAsync(string path)
@@ -297,7 +419,10 @@ public partial class MainWindow : Window
             _currentFilePath = path;
             _isModified = false;
             _isInitializing = false;
-            UpdateTitleAndStatus();
+            AddRecentFile(path);
+            EditorTextBox.AddHandler(InputElement.KeyDownEvent, EditorTextBox_KeyDown, RoutingStrategies.Tunnel);
+
+        UpdateTitleAndStatus();
             UpdateCaretPosition();
             LogService.Info("Editor", "Documento abierto");
         }
@@ -476,67 +601,239 @@ public partial class MainWindow : Window
         string? color = _hasCustomForeground && EditorTextBox.Foreground is ISolidColorBrush brush
             ? brush.Color.ToString()
             : null;
-        SettingsService.Save(new EditorSettings
-        {
-            FontFamily = EditorTextBox.FontFamily?.Name,
-            FontSize = EditorTextBox.FontSize,
-            IsBold = EditorTextBox.FontWeight == FontWeight.Bold,
-            IsItalic = EditorTextBox.FontStyle == FontStyle.Italic,
-            Foreground = color
-        });
+        var settings = SettingsService.Load();
+        settings.FontFamily = EditorTextBox.FontFamily?.Name;
+        settings.FontSize = EditorTextBox.FontSize;
+        settings.IsBold = EditorTextBox.FontWeight == FontWeight.Bold;
+        settings.IsItalic = EditorTextBox.FontStyle == FontStyle.Italic;
+        settings.Foreground = color;
+        SettingsService.Save(settings);
     }
 
     private async void MenuPrint_Click(object? sender, RoutedEventArgs e)
     {
-        var printWindow = new PrintWindow();
+        string fullText = EditorTextBox.Text ?? string.Empty;
+        string selectedText = EditorTextBox.SelectedText ?? string.Empty;
+        string docTitle = string.IsNullOrEmpty(_currentFilePath) ? "Sin título" : Path.GetFileName(_currentFilePath);
+
+        var printWindow = new PrintWindow(docTitle, fullText, selectedText);
         var result = await printWindow.ShowDialog<bool>(this);
-        
-        if (result)
+
+        if (!result || printWindow.Options is not { } opts) return;
+
+        string textToPrint = opts.PrintSelectionOnly ? selectedText : fullText;
+
+        if (opts.IsPdfExport)
         {
-            string textToPrint = EditorTextBox.Text ?? string.Empty;
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel == null) return;
+
+            string suggestedName = Path.GetFileNameWithoutExtension(docTitle);
+            if (string.IsNullOrWhiteSpace(suggestedName)) suggestedName = "Documento";
+
+            var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Guardar impresión como PDF",
+                SuggestedFileName = $"{suggestedName}.pdf",
+                DefaultExtension = "pdf",
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType("Documento PDF (*.pdf)") { Patterns = new[] { "*.pdf" } }
+                }
+            });
+
+            if (file == null) return;
+
             try
             {
-                string tempFile = Path.Combine(Path.GetTempPath(), $"AnimeNotepad_Print_{Guid.NewGuid():N}.txt");
-                await File.WriteAllTextAsync(tempFile, textToPrint);
-                
-                if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX))
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "lpr",
-                        Arguments = $"\"{tempFile}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    });
-                    await ShowMessageAsync("Impresión", "Documento enviado a la impresora de macOS.");
-                }
-                else if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "notepad",
-                        Arguments = $"/p \"{tempFile}\"",
-                        UseShellExecute = true,
-                        WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
-                    });
-                    await ShowMessageAsync("Impresión", "Documento enviado a la impresora de Windows.");
-                }
-                else
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "lpr",
-                        Arguments = $"\"{tempFile}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    });
-                    await ShowMessageAsync("Impresión", "Documento enviado al sistema de impresión en Linux.");
-                }
+                PdfPrintService.SaveTextAsPdf(
+                    file.Path.LocalPath,
+                    textToPrint,
+                    docTitle,
+                    opts.PaperSize,
+                    opts.Landscape,
+                    opts.FontSizePt,
+                    opts.IncludeHeader);
+
+                await ShowMessageAsync("PDF guardado", $"El documento PDF se guardó correctamente en:\n{file.Path.LocalPath}");
             }
             catch (Exception ex)
             {
-                await ShowMessageAsync("Error de Impresión", $"No se pudo completar la impresión:\n{ex.Message}");
+                LogService.Error("Print", "Error al exportar a PDF", ex);
+                await ShowMessageAsync("Error de PDF", $"No se pudo generar el PDF:\n{ex.Message}");
             }
+            return;
+        }
+
+        string tempFile = Path.Combine(Path.GetTempPath(), $"AnimeNotepad_Print_{Guid.NewGuid():N}.txt");
+        try
+        {
+            string payload = opts.IncludeHeader
+                ? $"=== {docTitle} ===\n\n{textToPrint}"
+                : textToPrint;
+            await File.WriteAllTextAsync(tempFile, payload, new UTF8Encoding(false));
+
+            if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
+            {
+                await PrintOnWindowsAsync(tempFile, docTitle, textToPrint, opts);
+                await ShowMessageAsync("Impresión", "Documento enviado a la impresora de Windows.");
+            }
+            else
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "lpr",
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                if (!string.IsNullOrEmpty(opts.PrinterName))
+                {
+                    psi.ArgumentList.Add("-P");
+                    psi.ArgumentList.Add(opts.PrinterName);
+                }
+                if (opts.Copies > 1)
+                {
+                    psi.ArgumentList.Add($"-#{opts.Copies}");
+                }
+                psi.ArgumentList.Add("-T");
+                psi.ArgumentList.Add(docTitle);
+                psi.ArgumentList.Add("-o");
+                psi.ArgumentList.Add($"media={opts.PaperSize}");
+                if (opts.Landscape)
+                {
+                    psi.ArgumentList.Add("-o");
+                    psi.ArgumentList.Add("landscape");
+                }
+                int cpi = opts.FontSizePt <= 9 ? 14 : opts.FontSizePt >= 13 ? 10 : 12;
+                psi.ArgumentList.Add("-o");
+                psi.ArgumentList.Add($"cpi={cpi}");
+                psi.ArgumentList.Add(tempFile);
+
+                using var process = System.Diagnostics.Process.Start(psi)
+                    ?? throw new InvalidOperationException("No se pudo iniciar el comando lpr.");
+                string stderr = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                {
+                    string details = string.IsNullOrWhiteSpace(stderr)
+                        ? $"Código de salida {process.ExitCode}"
+                        : stderr.Trim();
+                    throw new InvalidOperationException($"El sistema de impresión devolvió un error:\n{details}");
+                }
+
+                string osName = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX)
+                    ? "macOS"
+                    : "Linux";
+                await ShowMessageAsync("Impresión", $"Documento enviado correctamente a la impresora de {osName}.");
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Print", "Error al imprimir documento", ex);
+            await ShowMessageAsync("Error de Impresión", $"No se pudo completar la impresión:\n{ex.Message}");
+        }
+        finally
+        {
+            try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+        }
+    }
+
+    private static async Task PrintOnWindowsAsync(string tempFile, string docTitle, string bodyText, PrintOptionsResult opts)
+    {
+        await File.WriteAllTextAsync(tempFile, bodyText, Encoding.UTF8);
+
+        string printerEsc = (opts.PrinterName ?? string.Empty).Replace("'", "''");
+        string titleEsc = docTitle.Replace("'", "''");
+        string fileEsc = tempFile.Replace("'", "''");
+        string paperTarget = opts.PaperSize.Equals("A4", StringComparison.OrdinalIgnoreCase) ? "A4" : "Letter";
+        string landscapeStr = opts.Landscape ? "$true" : "$false";
+        string headerStr = opts.IncludeHeader ? "$true" : "$false";
+        string fontSizeStr = opts.FontSizePt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        string psScript = $@"
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$text = Get-Content -LiteralPath '{fileEsc}' -Raw -Encoding UTF8
+if ($null -eq $text) {{ $text = '' }}
+$lines = $text -split ""`r?`n""
+$doc = New-Object System.Drawing.Printing.PrintDocument
+$doc.DocumentName = '{titleEsc}'
+if ('{printerEsc}' -ne '') {{ $doc.PrinterSettings.PrinterName = '{printerEsc}' }}
+$doc.PrinterSettings.Copies = {opts.Copies}
+$doc.DefaultPageSettings.Landscape = {landscapeStr}
+foreach ($ps in $doc.PrinterSettings.PaperSizes) {{
+    if ($ps.Kind.ToString() -eq '{paperTarget}') {{
+        $doc.DefaultPageSettings.PaperSize = $ps
+        break
+    }}
+}}
+$font = New-Object System.Drawing.Font('Consolas', {fontSizeStr})
+$headerFont = New-Object System.Drawing.Font('Segoe UI', 9)
+$script:idx = 0
+$script:pageNum = 0
+$doc.add_PrintPage({{
+    param($sender, $e)
+    $script:pageNum++
+    $bounds = $e.MarginBounds
+    $y = [float]$bounds.Top
+    $lineHeight = $font.GetHeight($e.Graphics)
+    if ({headerStr}) {{
+        $e.Graphics.DrawString('{titleEsc}', $headerFont, [System.Drawing.Brushes]::Gray, $bounds.Left, $y)
+        $pTxt = 'Página ' + $script:pageNum
+        $pSize = $e.Graphics.MeasureString($pTxt, $headerFont)
+        $e.Graphics.DrawString($pTxt, $headerFont, [System.Drawing.Brushes]::Gray, ($bounds.Right - $pSize.Width), $y)
+        $y += $headerFont.GetHeight($e.Graphics) + 8
+    }}
+    $fmt = New-Object System.Drawing.StringFormat
+    while ($script:idx -lt $lines.Length) {{
+        $line = $lines[$script:idx]
+        if ($line -eq '') {{ $line = ' ' }}
+        $layoutSize = New-Object System.Drawing.SizeF($bounds.Width, ($bounds.Bottom - $y))
+        $charsFitted = 0
+        $linesFilled = 0
+        $measured = $e.Graphics.MeasureString($line, $font, $layoutSize, $fmt, [ref]$charsFitted, [ref]$linesFilled)
+        if (($y + $measured.Height) -gt $bounds.Bottom -and $y -gt ($bounds.Top + 30)) {{
+            $e.HasMorePages = $true
+            return
+        }}
+        $rect = New-Object System.Drawing.RectangleF($bounds.Left, $y, $bounds.Width, ($bounds.Bottom - $y))
+        $e.Graphics.DrawString($line, $font, [System.Drawing.Brushes]::Black, $rect, $fmt)
+        $y += [Math]::Max($lineHeight, $measured.Height)
+        $script:idx++
+    }}
+    $e.HasMorePages = $false
+}})
+$doc.Print()
+";
+
+        string encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(psScript));
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "powershell",
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-EncodedCommand");
+        psi.ArgumentList.Add(encodedCommand);
+
+        using var process = System.Diagnostics.Process.Start(psi)
+            ?? throw new InvalidOperationException("No se pudo iniciar PowerShell para imprimir.");
+        string stderr = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        if (process.ExitCode != 0)
+        {
+            string details = string.IsNullOrWhiteSpace(stderr)
+                ? $"Código de salida {process.ExitCode}"
+                : stderr.Trim();
+            throw new InvalidOperationException(details);
         }
     }
 

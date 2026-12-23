@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -11,6 +12,7 @@ public sealed class EditorSettings
     public bool IsBold { get; set; }
     public bool IsItalic { get; set; }
     public string? Foreground { get; set; }
+    public List<string> RecentFiles { get; set; } = new();
 }
 
 public static class SettingsService

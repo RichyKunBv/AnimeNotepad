@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using System;
 using System.Threading.Tasks;
 using AnimeNotepad.Services;
@@ -8,6 +8,8 @@ namespace AnimeNotepad;
 class Program
 {
     public static string? InitialFilePath { get; private set; }
+
+    public static void SetInitialFilePath(string path) => InitialFilePath = path;
 
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
