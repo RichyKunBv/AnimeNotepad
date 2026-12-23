@@ -227,7 +227,12 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.rid }}
-          path: ${{ github.workspace }}/AnimeNotepad*
+          if-no-files-found: error
+          path: |
+            ${{ github.workspace }}/AnimeNotepad-*.exe
+            ${{ github.workspace }}/AnimeNotepad-*.msix
+            ${{ github.workspace }}/AnimeNotepad-*.AppImage
+            ${{ github.workspace }}/AnimeNotepad-*.dmg
 
       # 🔹 Debug: Si falla, subimos la carpeta de compilación para inspeccionar
       - name: Subir artefactos de compilación (debug)
@@ -239,20 +244,26 @@ jobs:
 
   release:
     name: Publicar en GitHub Releases
-    needs: build
+    needs: build-and-package
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Descargar artefactos
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: installers-*
           merge-multiple: true
           path: release-assets
 
+      - name: Verificar archivos a subir
+        run: ls -lh release-assets
+
       - name: Subir Archivos a GitHub Releases
         uses: softprops/action-gh-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          files: release-assets/AnimeNotepad*
+          files: release-assets/*
+          fail_on_unmatched_files: true
