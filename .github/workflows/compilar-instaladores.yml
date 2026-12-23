@@ -223,14 +223,7 @@ jobs:
             "AnimeNotepad.app"
 
       # --- SUBIR RESULTADO ---
-      - name: Subir Archivo a GitHub Releases
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v3
-        with:
-          files: ${{ github.workspace }}/AnimeNotepad*
-          
-      - name: Subir Artefacto para PR o Manual
-        if: github.event_name != 'release'
+      - name: Subir Artefacto de compilación
         uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.rid }}
@@ -243,3 +236,23 @@ jobs:
         with:
           name: debug-${{ matrix.rid }}
           path: src/publish_out
+
+  release:
+    name: Publicar en GitHub Releases
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Subir Archivos a GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          files: release-assets/AnimeNotepad*
